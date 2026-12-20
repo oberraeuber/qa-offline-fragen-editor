@@ -11,6 +11,8 @@ Ein Editor für Quizacademy-Exporte im JSON-Format, der komplett im Browser läu
 ## Funktionen
 
 - Unterstützt Quiz (`qa-quiz-….json`), Karteikarten (`qa-flash-card-stack-….json`), Prüfung (`qa-exam-….json`) und Live-Event (`qa-live-event-….json`). Den Typ erkennt der Editor selbst, und beim Speichern schlägt er den passenden Dateinamen vor.
+- Import aus CSV und Excel (`.xlsx`) im Tabellenformat von Quizacademy, als neue Datei oder angehängt an eine geöffnete.
+- Fragetypen Single Choice, Multiple Choice und Wahr/Falsch.
 - Vorschau mit Markdown-Darstellung und Bildern aus Quizacademy, dazu ein Üben-Modus mit Zähler.
 - Bearbeiten mit Live-Vorschau: Fragetext, Antworten, Erläuterung, Quelle und Tags.
 - Übersicht mit Tag-Filter und Sammel-Tagging für mehrere oder alle Fragen.
@@ -44,6 +46,7 @@ Die Datei hat absichtlich keine Versionsnummer im Namen. Ältere Fassungen finde
 
 | Version | Datum | Neu |
 |---|---|---|
+| 8 | 20.12.2026 | Import aus CSV/Excel, Wahr/Falsch-Fragen anzeigen, üben und bearbeiten |
 | 7 | 20.12.2026 | Listenbreite ziehbar, Reihenfolge testen mit Rückgängig/Wiederholen, Speichern unter |
 | 6 | 18.12.2026 | Typerkennung Quiz, Prüfung, Live-Event, Karteikarten |
 | 5 | 18.12.2026 | Prüfungs-Export erkannt |

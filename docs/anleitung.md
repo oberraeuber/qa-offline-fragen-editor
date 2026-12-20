@@ -1,6 +1,6 @@
 # Anleitung: QA-Offline-Fragen-Editor
 
-Stand: 2026-12-20 18:25 (Editor-Version 7)
+Stand: 2026-12-20 18:25 (Editor-Version 7); ergänzt 2026-12-20 19:49 (Editor-Version 8: Import aus CSV/Excel, Wahr/Falsch-Fragen)
 
 Der Fragen-Editor zeigt Quizacademy-Exporte im JSON-Format an, ohne dass du dich bei Quizacademy anmelden musst. Du kannst die Inhalte bearbeiten, umsortieren, damit üben und wieder als JSON speichern.
 
@@ -26,11 +26,29 @@ Beim Start sind drei Dummy-Fragen geladen. An ihnen kannst du alles gefahrlos au
 
 Du hast drei Möglichkeiten:
 
-- **„JSON öffnen“** in der Kopfleiste anklicken und die Datei auswählen.
+- **„Datei öffnen“** in der Kopfleiste anklicken und die Datei auswählen: JSON, CSV oder Excel (`.xlsx`).
 - Die Datei per **Drag & Drop** ins Fenster ziehen.
-- **„Einfügen“** anklicken und den JSON-Text in das Feld einfügen. Alternativ kopierten JSON-Text mit Strg/⌘+V irgendwo auf der Seite einfügen.
+- **„Einfügen“** anklicken und den JSON-Text oder eine kopierte Tabelle in das Feld einfügen. Alternativ mit Strg/⌘+V irgendwo auf der Seite einfügen.
 
 Gibt es noch ungespeicherte Änderungen, fragt der Editor nach, bevor er eine andere Datei lädt.
+
+### Import aus CSV oder Excel
+
+Der Editor liest das Tabellenformat, das Quizacademy unter „Fragen hinzufügen → Fragen aus Excel/CSV“ erwartet. Die erste Zeile enthält die Spaltennamen.
+
+| Inhalt | Spalten |
+|---|---|
+| Fragen | `Text`, `Type`, `Answer1`, `answerResult1` … `Answer6`, `answerResult6`, `Explanation`, `Weblink`, `Source`, `media_id`, `media_url`, `fileExtension`, `uuid`, `Tags` |
+| Karteikarten | `Text`, `Answer`, `Explanation`, `Weblink`, `Source`, `media_id`, `media_url`, `fileExtension`, `uuid`, `Tags` |
+
+- **Type:** `Single Choice`, `Multiple Choice` oder `True/False`. Ein unbekannter Typ wird als Single Choice übernommen, mit Hinweis.
+- **answerResult:** `correct` oder `incorrect`. Bei `True/False` entscheidet `answerResult1`, ob die Aussage richtig ist; die Antwortfelder dürfen leer bleiben.
+- **Tags:** mehrere mit Doppelpunkt trennen, z. B. `C-Lizenz 2027:Kick`.
+- **Bilder:** Sind `media_id`, `media_url`, `fileExtension` und `uuid` alle gefüllt, übernimmt der Editor das Bild. Die vier Spalten dürfen auch ganz fehlen (ältere Vorlage).
+- **Trennzeichen:** Tabulator, Semikolon (deutsches Excel) oder Komma erkennt der Editor selbst. Zeilenumbrüche in Zellen sind erlaubt, wenn die Zelle in Anführungszeichen steht.
+- **Excel:** Gelesen wird das erste Tabellenblatt.
+
+Ist bereits eine eigene Datei desselben Typs geöffnet, fragt der Editor: **an die geöffnete Datei anhängen** oder **als neue Datei öffnen**. Anhängen ist praktisch, wenn mehrere Leute Fragen in einer Tabelle sammeln und du sie in ein bestehendes Quiz übernehmen willst. Importierte Fragen haben noch keine Quizacademy-IDs, Quizacademy legt sie beim Import neu an. Gespeichert wird als JSON, z. B. `qa-quiz-<Tabellenname>.json`.
 
 ## 3. Aufbau der Oberfläche
 
@@ -90,6 +108,7 @@ Wechsle mit **„Bearbeiten“** (Taste e) in den Bearbeiten-Modus. Links stehen
 | Feld | Hinweis |
 |---|---|
 | Fragetext | Markdown, z. B. fette Situationszeile `**Try @ B-3**` |
+| Fragetyp | Single Choice, Multiple Choice oder Wahr/Falsch. Bei Wahr/Falsch gibt es keine Antwortfelder, sondern nur die Wahl „Die Aussage ist richtig / falsch“. Wechselst du zurück, kommen die vorherigen Antworten wieder. |
 | Antworten | Häkchen „richtig“ setzen; ↑ verschiebt die Antwort, × löscht sie, „+ Antwort“ fügt eine hinzu |
 | Feste Reihenfolge | Ist das Häkchen gesetzt, mischt Quizacademy die Antworten nicht |
 | Erläuterung | Markdown, z. B. Regelzitat |

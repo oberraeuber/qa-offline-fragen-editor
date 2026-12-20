@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- QA-Offline-Fragen-Editor · Version 7 · Stand: 2026-12-20 19:31 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
+<!-- QA-Offline-Fragen-Editor · Version 8 · Stand: 2026-12-20 19:48 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -285,8 +285,8 @@ button.ans[disabled]{cursor:default}
       </div>
     </div>
     <div class="actions">
-      <label class="btn" for="fileIn">JSON öffnen</label>
-      <input id="fileIn" type="file" accept=".json,application/json" hidden>
+      <label class="btn" for="fileIn" title="JSON, CSV oder Excel (.xlsx)">Datei öffnen</label>
+      <input id="fileIn" type="file" accept=".json,.csv,.tsv,.txt,.xlsx,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <button class="btn" id="pasteBtn" type="button">Einfügen</button>
       <button class="btn" id="copyBtn" type="button">JSON kopieren</button>
       <button class="btn" id="saveAsBtn" type="button" title="Unter neuem Namen bzw. an neuem Ort speichern">Speichern unter …</button>
@@ -322,7 +322,9 @@ const SAMPLE = {"questions": [{"answers": [{"text": "a) 10", "is_right": false},
 const DRAFT_KEY = "qa-editor-draft-v1";
 const S = { doc:null, kind:null, items:[], sel:0, mode:"view", q:"", tags:[], tagMode:"or", sol:true, solMode:"show", score:{right:0,total:0}, dirty:false, file:"", isSample:false, confirmDel:false, flip:false, showJson:false, showPaste:false, pick:new Set(), trial:null, tUndo:[], tRedo:[], tFocus:null, tAuto:false, fileHandle:null, showSaveAs:false };
 const $ = id => document.getElementById(id);
-let QZ = new WeakMap(); /* Übungsstand je Frage: {sel:Set, done:bool, ok:bool} */
+let QZ = new WeakMap();
+const ANS_STASH = new WeakMap(), TF_STASH = new WeakMap(); /* Antworten merken, wenn eine Frage vorübergehend auf Wahr/Falsch gestellt wird */
+const TYPE_NAME = {0:"Multiple Choice",1:"Wahr/Falsch",2:"Single Choice",3:"Freitext"}; /* Übungsstand je Frage: {sel:Set, done:bool, ok:bool} */
 
 /* ---------- Helfer ---------- */
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -347,6 +349,7 @@ function issues(it){
   const w=[];
   if (S.kind==="quiz"){
     if(!plain(it.text)) w.push("kein Fragetext");
+    if(it.type===1){ if(typeof it.is_right!=="boolean") w.push("Wahr/Falsch ohne Lösung"); return w; }
     const a = it.answers||[];
     if(a.length<2) w.push("<2 Antworten");
     if(!a.some(x=>x.is_right)) w.push("keine richtige");
@@ -385,15 +388,25 @@ function load(obj, fileName, opts={}){
   renderAll();
 }
 function loadText(txt, name){
+  if(!/^\s*[\{\[]/.test(txt) && looksLikeTable(txt)){ importTable(parseDelimited(txt), "eingefügte Tabelle"); return; }
   try{ load(JSON.parse(txt), name); clearBanner(); if(SUB[S.sub]?.note) showBanner(SUB[S.sub].note, false); toast(`${S.items.length} ${itemWord(S.items.length)} geladen`); }
   catch(e){ showBanner(e instanceof SyntaxError ? "Das ist kein gültiges JSON: "+e.message : e.message, true); }
 }
 $("fileIn").addEventListener("change", e=>{
   const f=e.target.files[0]; if(!f) return;
-  if (S.dirty && !S.isSample && !confirmReplace(()=>readFile(f))) { e.target.value=""; return; }
+  if (S.dirty && !S.isSample && !isTableFile(f) && !confirmReplace(()=>readFile(f))) { e.target.value=""; return; }
   readFile(f); e.target.value="";
 });
-function readFile(f){ const r=new FileReader(); r.onload=()=>loadText(r.result, f.name); r.readAsText(f,"utf-8"); }
+function isTableFile(f){ return /\.(csv|tsv|txt|xlsx)$/i.test(f.name); }
+function readFile(f){
+  if(/\.xlsx$/i.test(f.name)){
+    f.arrayBuffer().then(readXlsx).then(rows=>importTable(rows,f.name)).catch(e=>showBanner("Excel-Datei nicht lesbar: "+(e&&e.message||e),true));
+    return;
+  }
+  const r=new FileReader();
+  r.onload=()=>{ if(isTableFile(f) && !/^\s*\{/.test(r.result)) importTable(parseDelimited(r.result),f.name); else loadText(r.result, f.name); };
+  r.readAsText(f,"utf-8");
+}
 
 let pendingReplace=null;
 function confirmReplace(fn){
@@ -410,15 +423,171 @@ document.addEventListener("dragover",e=>e.preventDefault());
 document.addEventListener("drop",e=>{
   e.preventDefault(); dragDepth=0; $("drop").hidden=true;
   const f=e.dataTransfer.files[0]; if(!f) return;
-  if (S.dirty && !S.isSample) confirmReplace(()=>readFile(f)); else readFile(f);
+  if (S.dirty && !S.isSample && !isTableFile(f)) confirmReplace(()=>readFile(f)); else readFile(f);
 });
 document.addEventListener("paste",e=>{
   const t=e.target; if(t && (t.tagName==="TEXTAREA"||t.tagName==="INPUT")) return;
-  const txt=e.clipboardData.getData("text"); if(!txt || !/^\s*\{/.test(txt)) return;
+  const txt=e.clipboardData.getData("text"); if(!txt) return;
+  if(!/^\s*\{/.test(txt)){ if(!looksLikeTable(txt)) return; e.preventDefault(); importTable(parseDelimited(txt),"eingefügte Tabelle"); return; }
   e.preventDefault();
   if (S.dirty && !S.isSample) confirmReplace(()=>loadText(txt,"eingefügt.json")); else loadText(txt,"eingefügt.json");
 });
 $("pasteBtn").onclick=()=>{ S.showPaste=!S.showPaste; S.showJson=false; renderMain(); if(S.showPaste) setTimeout(()=>$("pasteArea")?.focus(),0); };
+
+
+/* ---------- Import aus CSV / Excel (Quizacademy-Tabellenformat) ----------
+   Fragen: Text, Type, Answer1, answerResult1 … Answer6, answerResult6, Explanation, Weblink, Source,
+           [media_id, media_url, fileExtension, uuid,] Tags
+   Karten: Text, Answer, Explanation, Weblink, Source, [media_id, media_url, fileExtension, uuid,] Tags
+   Mehrere Tags mit „:“ getrennt. Type: Single Choice, Multiple Choice, True/False. */
+function looksLikeTable(t){
+  const first=String(t).split(/\r?\n/).find(l=>l.trim())||"";
+  return /(^|[\t;,"])\s*(Text|Type|Answer1?|answerResult1)\s*([\t;,"]|$)/i.test(first) || (first.split("\t").length>=4 && /\t(Single Choice|Multiple Choice|True\/False)\t/i.test(first));
+}
+function parseDelimited(txt){
+  txt=String(txt).replace(/^\uFEFF/,"");
+  const first=txt.split(/\r?\n/)[0]||"";
+  const cnt=c=>first.split(c).length-1;
+  const d = cnt("\t")>0 ? "\t" : (cnt(";")>cnt(",") ? ";" : ",");
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if(q){ if(c==='"'){ if(txt[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; continue; }
+    if(c==='"' && f===""){ q=true; continue; }
+    if(c===d){ row.push(f); f=""; continue; }
+    if(c==="\r") continue;
+    if(c==="\n"){ row.push(f); rows.push(row); row=[]; f=""; continue; }
+    f+=c;
+  }
+  if(f!==""||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>String(x).trim()!==""));
+}
+/* Minimaler XLSX-Leser: ZIP (deflate) über DecompressionStream, erstes Tabellenblatt */
+async function readXlsx(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf);
+  let eocd=-1; for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if(eocd<0) throw new Error("keine gültige .xlsx-Datei");
+  const n=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true); const files={};
+  const dec=new TextDecoder();
+  for(let k=0;k<n;k++){
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    files[dec.decode(u8.subarray(p+46,p+46+nl))]={method,csize,off}; p+=46+nl+el+cl;
+  }
+  async function get(name){
+    const e=files[name]; if(!e) return null;
+    const start=e.off+30+dv.getUint16(e.off+26,true)+dv.getUint16(e.off+28,true);
+    const data=u8.subarray(start,start+e.csize);
+    if(e.method===0) return dec.decode(data);
+    if(e.method!==8) throw new Error("unbekannte Kompression in "+name);
+    if(typeof DecompressionStream==="undefined") throw new Error("Dieser Browser kann .xlsx nicht entpacken. Bitte als CSV speichern.");
+    const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(ds).text();
+  }
+  const X=t=>new DOMParser().parseFromString(t,"application/xml");
+  const byTag=(doc,tag)=>[...doc.getElementsByTagNameNS("*",tag)];
+  let sheetPath="xl/worksheets/sheet1.xml";
+  try{
+    const wb=X(await get("xl/workbook.xml")), rels=X(await get("xl/_rels/workbook.xml.rels"));
+    const sh=byTag(wb,"sheet")[0]; const rid=sh&&(sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"));
+    const rel=byTag(rels,"Relationship").find(r=>r.getAttribute("Id")===rid);
+    if(rel){ const t=rel.getAttribute("Target"); sheetPath=t.startsWith("/")?t.slice(1):"xl/"+t.replace(/^\.\//,""); }
+  }catch(e){}
+  const ssTxt=await get("xl/sharedStrings.xml");
+  const ss=ssTxt?byTag(X(ssTxt),"si").map(si=>byTag(si,"t").map(t=>t.textContent).join("")):[];
+  const shTxt=await get(sheetPath); if(!shTxt) throw new Error("kein Tabellenblatt gefunden");
+  const colIdx=ref=>{ const m=/^[A-Z]+/.exec(ref||""); let c=0; if(m) for(const ch of m[0]) c=c*26+ch.charCodeAt(0)-64; return c-1; };
+  const rows=[];
+  byTag(X(shTxt),"row").forEach(r=>{
+    const out=[]; let auto=0;
+    byTag(r,"c").forEach(c=>{
+      const ci=c.getAttribute("r")?colIdx(c.getAttribute("r")):auto; auto=ci+1;
+      const t=c.getAttribute("t"); const v=byTag(c,"v")[0]; let val="";
+      if(t==="s") val=ss[+(v?v.textContent:0)]??"";
+      else if(t==="inlineStr") val=byTag(c,"t").map(x=>x.textContent).join("");
+      else if(t==="b") val=v&&v.textContent==="1"?"TRUE":"FALSE";
+      else val=v?v.textContent:"";
+      out[ci]=val;
+    });
+    for(let i=0;i<out.length;i++) if(out[i]===undefined) out[i]="";
+    rows.push(out);
+  });
+  return rows.filter(r=>r.some(x=>String(x).trim()!==""));
+}
+const Q_COLS=["Text","Type","Answer1","answerResult1","Answer2","answerResult2","Answer3","answerResult3","Answer4","answerResult4","Answer5","answerResult5","Answer6","answerResult6","Explanation","Weblink","Source","media_id","media_url","fileExtension","uuid","Tags"];
+const C_COLS=["Text","Answer","Explanation","Weblink","Source","media_id","media_url","fileExtension","uuid","Tags"];
+const TYPE_IN={"single choice":2,"multiple choice":0,"true/false":1,"wahr/falsch":1,"richtig/falsch":1};
+function tableToDoc(rows,fileName){
+  if(!rows.length) throw new Error("Die Tabelle ist leer.");
+  const norm=x=>String(x??"").trim().toLowerCase().replace(/\s+/g,"");
+  let head=rows[0].map(norm), body=rows.slice(1), map;
+  const hasHead=head.includes("text") && (head.includes("type")||head.includes("answer")||head.includes("answer1"));
+  let kind;
+  if(hasHead){ kind = head.includes("answer1")||head.includes("type") ? "quiz" : "cards"; }
+  else {
+    body=rows; const r=rows[0];
+    kind = TYPE_IN[norm(r[1]).replace("choice"," choice")]!==undefined || /choice|true\/false/i.test(r[1]||"") ? "quiz" : "cards";
+    const cols = kind==="quiz" ? (r.length<=18 ? Q_COLS.filter(c=>!["media_id","media_url","fileExtension","uuid"].includes(c)) : Q_COLS)
+                               : (r.length<=6 ? C_COLS.filter(c=>!["media_id","media_url","fileExtension","uuid"].includes(c)) : C_COLS);
+    head=cols.map(norm);
+  }
+  map={}; head.forEach((h,i)=>{ if(h && map[h]===undefined) map[h]=i; });
+  const g=(r,k)=>{ const i=map[norm(k)]; return i===undefined?"":String(r[i]??"").replace(/\r/g,"").trim(); };
+  const warn=[]; const items=[];
+  const tagsOf=r=>g(r,"Tags").split(":").map(x=>x.trim()).filter(Boolean).map(name=>({name}));
+  const mediaOf=r=>{ const id=g(r,"media_id"), url=g(r,"media_url"), ext=g(r,"fileExtension"), uuid=g(r,"uuid");
+    if(id&&url&&ext&&uuid) return {id:/^\d+$/.test(id)?+id:id, uuid, file_ext:ext, url};
+    return null; };
+  body.forEach((r,ri)=>{
+    const line=ri+(hasHead?2:1);
+    const text=g(r,"Text"); if(!text){ warn.push(`Zeile ${line}: ohne Text übersprungen`); return; }
+    let it;
+    if(kind==="quiz"){
+      const tRaw=g(r,"Type"); let type=TYPE_IN[tRaw.toLowerCase()];
+      if(type===undefined){ type=2; warn.push(`Zeile ${line}: Fragetyp „${tRaw||"leer"}“ unbekannt, als Single Choice übernommen`); }
+      it={answers:[],tags:tagsOf(r),text,display_in_order:true,is_poll_question:false,type};
+      if(type===1){
+        it.is_right = /^(correct|richtig|true|wahr|1)$/i.test(g(r,"answerResult1"));
+        if(!g(r,"answerResult1")) warn.push(`Zeile ${line}: Wahr/Falsch ohne answerResult1, als „falsch“ übernommen`);
+        it.num_answers=2;
+      } else {
+        for(let k=1;k<=6;k++){ const a=g(r,"Answer"+k); if(a) it.answers.push({text:a,is_right:/^(correct|richtig|true|wahr|1)$/i.test(g(r,"answerResult"+k))}); }
+        if(type===2 && it.answers.filter(a=>a.is_right).length>1) warn.push(`Zeile ${line}: Single Choice mit mehreren richtigen Antworten`);
+      }
+    } else {
+      it={tags:tagsOf(r),text,answer:g(r,"Answer"),accepted:true};
+    }
+    const ex=g(r,"Explanation"); if(ex){ it.explanation=ex; it.has_explanation=true; }
+    const src=g(r,"Source"); if(src) it.source=src;
+    const wl=g(r,"Weblink"); if(wl){ it.weblink=wl; it.has_weblink=true; }
+    const m=mediaOf(r); if(m) it.media=m;
+    items.push(it);
+  });
+  if(!items.length) throw new Error("Keine Zeilen mit Text gefunden."+(warn.length?" "+warn[0]:""));
+  const name=String(fileName||"Import").replace(/\.(csv|tsv|txt|xlsx)$/i,"").replace(/^qa-(quiz|flash-card-stack)-/,"");
+  const doc = kind==="quiz" ? {questions:items,name,"meta:importType":"quiz"} : {cards:items,name,num_cards:items.length,"meta:importType":"flash-card-stack"};
+  items.forEach((it,i)=>it.position=i+1);
+  return {doc,kind,warn};
+}
+function importTable(rows,fileName){
+  let res; try{ res=tableToDoc(rows,fileName); }catch(e){ showBanner("Tabelle nicht importierbar: "+e.message,true); return; }
+  const {doc,kind,warn}=res; const n=(kind==="quiz"?doc.questions:doc.cards).length;
+  const note=()=>{ if(warn.length) showBanner(`Import mit ${warn.length} Hinweis${warn.length>1?"en":""}: `+warn.slice(0,6).join(" · ")+(warn.length>6?" · …":""), false); };
+  const asNew=()=>{ clearBanner(); load(doc,"",{dirty:true}); note(); toast(`${n} ${itemWord(n)} aus Tabelle importiert`); };
+  const append=()=>{
+    clearBanner(); const add=kind==="quiz"?doc.questions:doc.cards; const at=S.items.length;
+    S.items.push(...add); S.sel=at; touch({preview:false}); renderTagSel(); renderList(); renderMain(); note();
+    toast(`${n} ${itemWord(n)} angehängt (ab Position ${at+1})`);
+  };
+  if(S.doc && !S.isSample && S.kind===kind){
+    showBanner(`Tabelle mit ${n} ${itemWord(n)} gelesen („${fileName}“). Wie übernehmen?`, false, [
+      [`An „${S.doc.name||"aktuelle Datei"}“ anhängen`, append],
+      ["Als neue Datei öffnen", ()=>{ if(S.dirty) confirmReplace(asNew); else asNew(); }],
+      ["Abbrechen", clearBanner]]);
+    return;
+  }
+  if(S.dirty && !S.isSample){ confirmReplace(asNew); return; }
+  asNew();
+}
 
 /* ---------- Banner ---------- */
 function showBanner(msg, err, buttons){
@@ -445,7 +614,7 @@ function dropDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
 function normalized(){
   S.items.forEach((it,i)=>{
     it.position=i+1;
-    if (S.kind==="quiz") it.num_answers=(it.answers||[]).length;
+    if (S.kind==="quiz"){ if(it.type===1){ if(it.num_answers===undefined) it.num_answers=2; } else it.num_answers=(it.answers||[]).length; }
     const ex=String(it.explanation??"").trim();
     if(ex) it.has_explanation=true; else { delete it.explanation; delete it.has_explanation; }
     if (it.source!==undefined && !String(it.source).trim()) delete it.source;
@@ -585,7 +754,7 @@ function mediaHTML(it){
 function practiceHTML(it, src, tags, expl){
   const st=quizState(it);
   if (S.kind==="quiz"){
-    const ans=it.answers||[]; const nRight=ans.filter(a=>a.is_right).length; const multi=nRight>1;
+    const ans=answersOf(it); const nRight=ans.filter(a=>a.is_right).length; const multi=nRight>1;
     const rows=ans.map((a,i)=>{
       let cls="", verdict="";
       if(st.done){ if(a.is_right){cls="right"; verdict=st.sel.has(i)?"richtig gewählt":"wäre richtig gewesen";} else if(st.sel.has(i)){cls="wrong"; verdict="falsch";} }
@@ -596,7 +765,7 @@ function practiceHTML(it, src, tags, expl){
     if(!nRight) after=`<div class="qhint">Diese Frage hat keine als richtig markierte Antwort.</div>`;
     else if(st.done){
       const rl=ans.map((a,i)=>a.is_right?String.fromCharCode(97+i):null).filter(Boolean).join(", ");
-      after=`<div class="feedback ${st.ok?"ok":"no"}"><strong>${st.ok?"Richtig":"Falsch"}</strong><span>${st.ok?(multi?"Alle richtigen Antworten gefunden.":"Gut gemacht."):`Richtig ${multi?"sind":"ist"} ${esc(rl)}.`}</span><button class="btn small" id="qRetry" type="button">Nochmal</button>${S.sel<S.items.length-1?`<button class="btn small primary" id="qNext" type="button">Nächste Frage →</button>`:""}</div>${expl}`;
+      after=`<div class="feedback ${st.ok?"ok":"no"}"><strong>${st.ok?"Richtig":"Falsch"}</strong><span>${st.ok?(multi?"Alle richtigen Antworten gefunden.":"Gut gemacht."):(it.type===1?`Die Aussage ist ${it.is_right?"richtig":"falsch"}.`:`Richtig ${multi?"sind":"ist"} ${esc(rl)}.`)}</span><button class="btn small" id="qRetry" type="button">Nochmal</button>${S.sel<S.items.length-1?`<button class="btn small primary" id="qNext" type="button">Nächste Frage →</button>`:""}</div>${expl}`;
     } else {
       after=`<div class="qhint">${multi?`Mehrere Antworten sind richtig (${nRight}). Alle passenden auswählen, dann prüfen. <button class="btn small primary" id="qCheck" type="button" ${st.sel.size?"":"disabled"}>Prüfen</button>`:"Antwort anklicken oder Taste 1–"+Math.min(9,ans.length)+" drücken."}</div>`;
     }
@@ -613,10 +782,10 @@ function viewHTML(it, withMeta, interactive){
   const tags = (it.tags||[]).length ? `<div class="block"><p class="label">Tags</p><div class="tags">${it.tags.map(t=>`<span class="tag ${t.id?"":"new"}">${esc(t.name)}</span>`).join("")}</div></div>` : "";
   const expl = String(it.explanation||"").trim() ? `<div class="block"><p class="label">Erläuterung</p><div class="md">${md(it.explanation)}</div></div>` : "";
   const src = String(it.source||"").trim() ? `<div class="block"><p class="label">Quelle</p><div class="md hint" style="font-size:14px">${esc(it.source)}</div></div>` : "";
-  const meta = withMeta ? `<div class="metaline">${it.type!==undefined?`<span>Typ ${esc(it.type)}</span>`:""}${S.kind==="quiz"?`<span>${it.display_in_order?"Antworten in fester Reihenfolge":"Antworten gemischt"}</span>`:""}${it.created_at?`<span>erstellt ${fmtDate(it.created_at)}</span>`:""}${it.updated_at?`<span>geändert ${fmtDate(it.updated_at)}</span>`:""}</div>` : "";
+  const meta = withMeta ? `<div class="metaline">${it.type!==undefined?`<span>Typ ${esc(it.type)}${TYPE_NAME[it.type]?" · "+TYPE_NAME[it.type]:""}</span>`:""}${S.kind==="quiz"?`<span>${it.display_in_order?"Antworten in fester Reihenfolge":"Antworten gemischt"}</span>`:""}${it.created_at?`<span>erstellt ${fmtDate(it.created_at)}</span>`:""}${it.updated_at?`<span>geändert ${fmtDate(it.updated_at)}</span>`:""}</div>` : "";
   if (interactive && S.solMode==="quiz") return practiceHTML(it, src, tags, expl);
   if (S.kind==="quiz"){
-    const ans = (it.answers||[]).map(a=>`<li class="ans ${S.sol&&a.is_right?"right":""}"><span class="mk" aria-label="${S.sol&&a.is_right?"richtig":""}"></span><div class="md">${md(a.text)}</div></li>`).join("");
+    const ans = answersOf(it).map(a=>`<li class="ans ${S.sol&&a.is_right?"right":""}"><span class="mk" aria-label="${S.sol&&a.is_right?"richtig":""}"></span><div class="md">${md(a.text)}</div></li>`).join("");
     return `<p class="label">Frage</p><div class="md stem">${md(it.text)||"<i>(kein Text)</i>"}</div>${mediaHTML(it)}<ol class="answers">${ans}</ol>${S.sol?expl:""}${src}${tags}${meta}`;
   }
   const back = S.sol ? `<div class="card-face back"><p class="label">Rückseite</p><div class="md">${md(it.answer)}</div></div>` : `<div class="hidden-sol">Rückseite verborgen</div>`;
@@ -674,8 +843,13 @@ function editHTML(it){
       <label class="ok"><input type="checkbox" data-ar="${i}" ${a.is_right?"checked":""}>richtig</label>
       <textarea data-at="${i}" rows="2" aria-label="Antwort ${i+1}">${esc(a.text)}</textarea>
       <span class="ctl"><button class="iconbtn" data-au="${i}" title="Nach oben" aria-label="Antwort nach oben" ${i===0?"disabled":""}>↑</button><button class="iconbtn" data-ad="${i}" title="Löschen" aria-label="Antwort löschen">×</button></span></div>`).join("");
-    form = `<div class="field"><span><label for="fText">Fragetext (Markdown)</label>${mdHelp()}</span><textarea id="fText" rows="7">${esc(it.text)}</textarea></div>
-      <div class="field"><span><label>Antworten</label>${mdHelp()}</span><div class="anslist">${rows}</div><div><button class="btn small" id="ansAdd" type="button">+ Antwort</button></div></div>
+    const known=[2,0,1].includes(it.type);
+    const typeSel=`<div class="field"><label for="fType">Fragetyp</label><select id="fType">${known?"":`<option value="keep" selected>Typ ${esc(it.type??"–")} (unverändert)</option>`}<option value="2" ${it.type===2?"selected":""}>Single Choice</option><option value="0" ${it.type===0?"selected":""}>Multiple Choice</option><option value="1" ${it.type===1?"selected":""}>Wahr/Falsch</option></select></div>`;
+    const ansBlock = it.type===1
+      ? `<div class="field"><label>Die Aussage ist</label><div style="display:flex;gap:16px"><label class="check"><input type="radio" name="fTF" value="1" ${it.is_right===true?"checked":""}> richtig</label><label class="check"><input type="radio" name="fTF" value="0" ${it.is_right===false?"checked":""}> falsch</label></div></div>`
+      : `<div class="field"><span><label>Antworten</label>${mdHelp()}</span><div class="anslist">${rows}</div><div><button class="btn small" id="ansAdd" type="button">+ Antwort</button></div></div>`;
+    form = `${typeSel}<div class="field"><span><label for="fText">Fragetext (Markdown)</label>${mdHelp()}</span><textarea id="fText" rows="7">${esc(it.text)}</textarea></div>
+      ${ansBlock}
       <div class="field"><label class="check" style="font-family:var(--f-body);text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><input type="checkbox" id="fOrder" ${it.display_in_order?"checked":""}> Antworten in fester Reihenfolge anzeigen</label></div>
       <div class="field"><span><label for="fExpl">Erläuterung (Markdown)</label>${mdHelp()}</span><textarea id="fExpl" rows="5">${esc(it.explanation||"")}</textarea></div>
       <div class="field"><label for="fSrc">Quelle</label><input id="fSrc" type="text" value="${esc(it.source||"")}"></div>${tagEd}`;
@@ -698,7 +872,7 @@ function renderMain(){
   bindPanels(); bindToolbar(); if(S.mode==="edit"){ bindEditor(it); renderPreview(); }
 }
 function bindPanels(){
-  $("pasteLoad")&&($("pasteLoad").onclick=()=>{ const t=$("pasteArea").value; if(!t.trim()) return; const go=()=>loadText(t,"eingefügt.json"); if(S.dirty&&!S.isSample) confirmReplace(go); else go(); });
+  $("pasteLoad")&&($("pasteLoad").onclick=()=>{ const t=$("pasteArea").value; if(!t.trim()) return; const go=()=>loadText(t,"eingefügt.json"); if(S.dirty&&!S.isSample&&/^\s*\{/.test(t)) confirmReplace(go); else go(); });
   $("pasteClose")&&($("pasteClose").onclick=()=>{S.showPaste=false;renderMain();});
   $("jsonSel")&&($("jsonSel").onclick=()=>{const t=$("jsonOut");t.focus();t.select();});
   $("jsonClose")&&($("jsonClose").onclick=()=>{S.showJson=false;renderMain();});
@@ -755,7 +929,8 @@ function makeSortable(container,rowSel,scrollEl,onMove){
     grip.addEventListener("pointermove",mv); grip.addEventListener("pointerup",up); grip.addEventListener("pointercancel",up);
   });
 }
-function correctLetters(it){ return (it.answers||[]).map((a,i)=>a.is_right?String.fromCharCode(97+i):null).filter(Boolean).join(", "); }
+function answersOf(it){ return it.type===1 ? [{text:"Richtig",is_right:it.is_right===true},{text:"Falsch",is_right:it.is_right===false}] : (it.answers||[]); }
+function correctLetters(it){ if(it.type===1) return typeof it.is_right==="boolean"?(it.is_right?"richtig":"falsch"):""; return (it.answers||[]).map((a,i)=>a.is_right?String.fromCharCode(97+i):null).filter(Boolean).join(", "); }
 function overviewHTML(){
   const tags=allTags(); const hits=S.items.filter(matches).length; const filtered=S.tags.length||S.q;
   return `<section class="ov">
@@ -786,7 +961,7 @@ function renderOverviewRows(){
     if(!matches(it)) return "";
     const h=firstBold(it.text); const body=plain(h?String(it.text).replace(/^\*\*[\s\S]*?\*\*/,""):it.text);
     const w=issues(it);
-    const an = (it.media?`<span title="Frage hat ein Bild/Medium">Bild</span>`:"") + (quiz ? `<span>${(it.answers||[]).length} Antw.</span>${correctLetters(it)?`<span style="color:var(--ink)">✓ ${esc(correctLetters(it))}</span>`:""}` : "");
+    const an = (it.media?`<span title="Frage hat ein Bild/Medium">Bild</span>`:"") + (quiz ? `<span>${it.type===1?"Wahr/Falsch":(it.answers||[]).length+" Antw."}</span>${correctLetters(it)?`<span style="color:var(--ink)">✓ ${esc(correctLetters(it))}</span>`:""}` : "");
     return `<div class="ovrow ${i===S.sel?"sel":""}" data-i="${i}">
       <span class="grip" title="Ziehen zum Verschieben" aria-label="Verschieben">⋮⋮</span>
       <input type="checkbox" class="pick" data-pk="${i}" aria-label="Frage ${i+1} auswählen" ${S.pick.has(it)?"checked":""}>
@@ -857,14 +1032,14 @@ function judge(it, ok){
 }
 function pickAnswer(i){
   const it=S.items[S.sel]; const st=quizState(it); if(st.done) return;
-  const ans=it.answers||[]; if(i<0||i>=ans.length) return;
+  const ans=answersOf(it); if(i<0||i>=ans.length) return;
   const nRight=ans.filter(a=>a.is_right).length; if(!nRight) return;
   if(nRight>1){ st.sel.has(i)?st.sel.delete(i):st.sel.add(i); renderMain(); return; }
   st.sel=new Set([i]); judge(it, !!ans[i].is_right);
 }
 function checkMulti(){
   const it=S.items[S.sel]; const st=quizState(it); if(st.done||!st.sel.size) return;
-  const ok=(it.answers||[]).every((a,i)=>!!a.is_right===st.sel.has(i)); judge(it, ok);
+  const ok=answersOf(it).every((a,i)=>!!a.is_right===st.sel.has(i)); judge(it, ok);
 }
 function bindPractice(){
   if(S.mode!=="view"||S.solMode!=="quiz") return;
@@ -906,6 +1081,13 @@ function bindEditor(it){
   on("fExpl",e=>{it.explanation=e.target.value;touch({list:false});});
   on("fSrc",e=>{it.source=e.target.value;touch({list:false});});
   $("fOrder")&&($("fOrder").onchange=e=>{it.display_in_order=e.target.checked;touch({list:false});});
+  document.querySelectorAll('input[name="fTF"]').forEach(r=>r.onchange=()=>{ it.is_right=r.value==="1"; touch(); });
+  $("fType")&&($("fType").onchange=e=>{
+    const v=e.target.value; if(v==="keep") return; const t=+v; if(t===it.type) return;
+    if(t===1){ if((it.answers||[]).length) ANS_STASH.set(it,it.answers); it.answers=[]; it.is_right = TF_STASH.has(it) ? TF_STASH.get(it) : (typeof it.is_right==="boolean" ? it.is_right : true); }
+    else { if(it.type===1){ TF_STASH.set(it,it.is_right); delete it.is_right; it.answers=ANS_STASH.get(it)||[{text:"",is_right:true},{text:"",is_right:false}]; } }
+    it.type=t; touch({preview:false}); renderMain();
+  });
   document.querySelectorAll("[data-at]").forEach(t=>t.addEventListener("input",e=>{it.answers[+t.dataset.at].text=e.target.value;touch();}));
   document.querySelectorAll("[data-ar]").forEach(c=>c.addEventListener("change",e=>{
     it.answers[+c.dataset.ar].is_right=e.target.checked; c.closest(".ansrow").classList.toggle("right",e.target.checked); touch();
