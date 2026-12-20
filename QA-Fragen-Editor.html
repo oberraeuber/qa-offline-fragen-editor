@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- QA-Offline-Fragen-Editor · Version 7 · Stand: 2026-12-20 18:25 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
+<!-- QA-Offline-Fragen-Editor · Version 7 · Stand: 2026-12-20 19:31 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -102,7 +102,7 @@ body.isresizing,body.isresizing *{cursor:col-resize!important;user-select:none}
 .trow .tb button[disabled]{opacity:.35;cursor:default}
 .saveas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .saveas input{flex:1 1 260px;min-width:0;border:1px solid var(--line);border-radius:7px;padding:5px 9px;background:var(--surface)}
-aside{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 60px);position:sticky;top:60px}
+aside{min-width:0;border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 60px);position:sticky;top:60px}
 .filters{padding:12px 14px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
 .filters input,.filters select{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:var(--bg)}
 .count{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
@@ -302,9 +302,9 @@ button.ans[disabled]{cursor:default}
         <input id="search" type="search" placeholder="Suchen in Text, Antworten, Quelle …" aria-label="Suchen">
         <select id="tagSel" aria-label="Tag-Filter hinzufügen"></select>
         <div class="filtchips" id="tagFilt" hidden></div>
-        <div class="row" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <div class="row" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:space-between">
           <span class="count" id="count"></span>
-          <span style="display:flex;gap:6px"><button class="btn small" id="ovBtn" type="button">Übersicht</button><button class="btn small" id="ordBtn" type="button" title="Neue Reihenfolge testen">Reihenfolge</button><button class="btn small" id="addBtn" type="button">+ Neue Frage</button></span>
+          <span style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn small" id="ovBtn" type="button">Übersicht</button><button class="btn small" id="ordBtn" type="button" title="Neue Reihenfolge testen">Reihenfolge</button><button class="btn small" id="addBtn" type="button">+ Neue Frage</button></span>
         </div>
       </div>
       <div class="list" id="list" role="listbox" aria-label="Fragen"></div>
