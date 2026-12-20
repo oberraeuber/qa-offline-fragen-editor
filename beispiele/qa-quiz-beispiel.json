@@ -1,0 +1,59 @@
+{
+  "name": "Beispiel-Quiz",
+  "meta:importType": "quiz",
+  "questions": [
+    {
+      "answers": [
+        {
+          "text": "a) 10",
+          "is_right": false
+        },
+        {
+          "text": "b) 11",
+          "is_right": true
+        },
+        {
+          "text": "c) 12",
+          "is_right": false
+        }
+      ],
+      "tags": [
+        {
+          "name": "Beispiel"
+        }
+      ],
+      "text": "**Beispielfrage**\nWie viele Spieler darf ein Team beim Snap höchstens auf dem Spielfeld haben?",
+      "display_in_order": true,
+      "is_poll_question": false,
+      "type": 2,
+      "position": 1,
+      "explanation": "Elf Spieler pro Team.",
+      "has_explanation": true,
+      "num_answers": 3,
+      "source": "Beispieldaten"
+    },
+    {
+      "answers": [
+        {
+          "text": "a) Richtig",
+          "is_right": true
+        },
+        {
+          "text": "b) Falsch",
+          "is_right": false
+        }
+      ],
+      "tags": [
+        {
+          "name": "Beispiel"
+        }
+      ],
+      "text": "Ein Beispiel mit **Markdown** und zwei Antworten.",
+      "display_in_order": true,
+      "is_poll_question": false,
+      "type": 2,
+      "position": 2,
+      "num_answers": 2
+    }
+  ]
+}

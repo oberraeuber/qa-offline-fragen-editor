@@ -1,0 +1,29 @@
+{
+  "name": "Beispiel-Karteikarten",
+  "meta:importType": "flash-card-stack",
+  "num_cards": 2,
+  "cards": [
+    {
+      "tags": [
+        {
+          "name": "Beispiel"
+        }
+      ],
+      "text": "Was ist der Previous Spot?",
+      "answer": "Der Punkt, an dem der Ball zuletzt ins Spiel gebracht wurde.",
+      "accepted": true,
+      "position": 1
+    },
+    {
+      "tags": [
+        {
+          "name": "Beispiel"
+        }
+      ],
+      "text": "Was ist ein Dead Ball Foul?",
+      "answer": "Ein Foul, das begangen wird, während der Ball **dead** ist.",
+      "accepted": true,
+      "position": 2
+    }
+  ]
+}
