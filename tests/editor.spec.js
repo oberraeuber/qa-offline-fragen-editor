@@ -224,10 +224,20 @@ test.describe('Export und Druck', () => {
     if (process.env.EXPORT_DIR) fs.writeFileSync(path.join(process.env.EXPORT_DIR, f.name), f.data);
     await put(page, f.name, f.data); await button(page, 'Öffnen').click(); await expect(page.locator('#toast')).toContainText('importiert'); expect(pick(await items(page))).toEqual(a);
   });
-  test('Druckansicht: Fragebogen ohne Lösung, Lösungsblatt separat', async ({ page }) => {
-    await open(page, 'a.json', quiz('Vortest', [q('Erste'), q('Zweite', { answers: A('x', '*y') }), q('Dritte', { type: 1, is_right: true, answers: [] })])); await page.click('#more > summary'); await page.click('[data-more="print"]');
-    await expect(page.locator('.pkey tbody')).toHaveText('1a2b3richtig'); await expect(page.locator('.pq').nth(1).locator('.pans')).toContainText('b)');
-    await page.emulateMedia({ media: 'print' }); await expect(page.locator('header.bar')).toBeHidden(); await expect(page.locator('#prGo')).toBeHidden(); await expect(page.locator('.paper')).toBeVisible(); await page.emulateMedia({ media: 'screen' });
-    await page.uncheck('[data-pr="key"]'); await expect(page.locator('.pkey')).toHaveCount(0);
+  const printMode = async (page, out) => { if (!await page.locator('#prGo').count()) { await page.click('#more > summary'); await page.click('[data-more="print"]'); } if (out) await page.click(`[data-out="${out}"]`); };
+  test('Fragebogen und Musterlösung ohne Quellen und Erläuterungen, Fragebogen ohne Lösung', async ({ page }) => {
+    const x = { explanation: 'GEHEIM-Erl', source: 'GEHEIM-Quelle', weblink: 'https://geheim.example', tags: [{ name: 'GEHEIM-Tag' }] };
+    await open(page, 'a.json', quiz('Vortest', [q('Erste', { ...x, media: { id: 1, uuid: 'u', file_ext: 'png', url: 'https://example.invalid/b.png' } }), q('Zweite', { ...x, type: 0, answers: A('*x', 'y', '*z') }), q('Dritte', { ...x, type: 1, is_right: true, answers: [] })]));
+    await printMode(page); const paper = page.locator('.paper');
+    await expect(page.locator('.pq')).toHaveCount(3); await expect(page.locator('.pq .qmedia')).toHaveCount(1); await expect(paper).not.toContainText(/geheim-/i); await expect(paper).not.toContainText('Musterlösung'); await expect(page.locator('.sol')).toHaveCount(0); await expect(page.locator('.pkey')).toHaveCount(0);
+    await printMode(page, 'master'); await expect(paper).toContainText('Musterlösung'); await expect(paper).not.toContainText(/geheim-/i); await expect(page.locator('.pq .qmedia')).toHaveCount(1);
+    expect((await page.locator('.sol').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim())).toEqual(['a) ja', 'a) x', 'c) z', 'Richtig']);
+    await printMode(page, 'table'); await expect(page.locator('.pkey tbody')).toHaveText('1a2a, c3richtig'); await expect(paper).not.toContainText(/geheim-/i); await page.check('[data-pr="expl"]'); await expect(paper).toContainText('GEHEIM-Erl');
+    await page.emulateMedia({ media: 'print' }); await expect(page.locator('header.bar')).toBeHidden(); await expect(page.locator('#prGo')).toBeHidden(); await expect(paper).toBeVisible();
+  });
+  test('gemischte Antworten: alle Ausdrucke passen zusammen', async ({ page }) => {
+    await open(page, 'a.json', quiz('V', [...Array(8)].map((_, i) => q('F' + i, { display_in_order: false, answers: A('*R', 'x', 'y', 'z') })))); await printMode(page); await page.check('[data-pr="mix"]');
+    const order = () => page.locator('.pans').allInnerTexts(); const quizOrder = await order(); await printMode(page, 'master'); expect(await order()).toEqual(quizOrder);
+    const letters = (await page.locator('.sol').allInnerTexts()).map(t => t.trim()[0]); expect(await page.locator('.sol .md').allInnerTexts()).toEqual(Array(8).fill('R')); await printMode(page, 'table'); expect(await page.locator('.pkey tbody strong').allInnerTexts()).toEqual(letters);
   });
 });
