@@ -1,6 +1,6 @@
 # Anleitung: QA-Offline-Fragen-Editor
 
-Stand: 2026-12-20 18:25 (Editor-Version 7); ergänzt 2026-12-20 19:49 (Editor-Version 8: Import aus CSV/Excel, Wahr/Falsch-Fragen); ergänzt 2026-12-23 15:53 (Editor-Version 9: Buchstaben entfernen, Rückgängig, Anhängen, Vergleichen, Drucken, Export)
+Stand: 2026-12-20 18:25 (Editor-Version 7); ergänzt 2026-12-20 19:49 (Editor-Version 8: Import aus CSV/Excel, Wahr/Falsch-Fragen); ergänzt 2026-12-23 15:53 (Editor-Version 9: Buchstaben entfernen, Rückgängig, Anhängen, Vergleichen, Drucken, Export); ergänzt 2026-12-23 16:08 (Editor-Version 10: Musterlösung drucken)
 
 Der Fragen-Editor zeigt Quizacademy-Exporte im JSON-Format an, ohne dass du dich bei Quizacademy anmelden musst. Du kannst die Inhalte bearbeiten, umsortieren, damit üben und wieder als JSON speichern.
 
@@ -303,6 +303,14 @@ Stehen „a) b) c) d)“ fest im Antworttext, passen sie nicht mehr, sobald Quiz
 
 ## 15. Drucken
 
-**„Mehr ▾ → Drucken / PDF …“** zeigt den Fragebogen so, wie er gedruckt wird. Wählbar sind Überschrift, Zeile für Name und Datum, ein Lösungsblatt auf eigener Seite (auch mit Erläuterungen und Quellen) und gemischte Antworten. Antworten ohne Buchstaben bekommen im Druck automatisch a) b) c), das Lösungsblatt passt dazu.
+**„Mehr ▾ → Drucken / PDF …“** zeigt genau das, was gedruckt wird. Es gibt drei getrennte Ausdrucke:
+
+| Ausdruck | Inhalt |
+|---|---|
+| **Fragebogen** | Fragen, Antworten und Bilder, auf Wunsch mit Zeile für Name und Datum. Lösungen, Quellen und Erläuterungen sind nie dabei. |
+| **Musterlösung** | Derselbe Bogen für Referenten: Richtige Antworten sind angekreuzt, fett und umrahmt, auch in Schwarzweiß erkennbar. Ebenfalls ohne Quellen und Erläuterungen. |
+| **Lösungstabelle** | Kurzform mit Nummer und Buchstabe. Nur hier lassen sich Erläuterungen und Quellen dazuschalten. |
+
+Antworten ohne Buchstaben bekommen im Druck automatisch a) b) c). Mit **„Antworten mischen“** gilt dieselbe Mischung für alle drei Ausdrucke. Drucke sie direkt nacheinander: Nach dem Neuladen der Seite oder erneutem Setzen des Häkchens wird neu gemischt.
 
 Gedruckt werden die in der Übersicht ausgewählten Fragen, sonst die Treffer von Filter und Suche, sonst alle. Karteikarten erscheinen als Tabelle mit Vorder- und Rückseite.

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- QA-Offline-Fragen-Editor · Version 9 · Stand: 2026-12-23 15:53 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
+<!-- QA-Offline-Fragen-Editor · Version 10 · Stand: 2026-12-23 16:08 · https://github.com/oberraeuber/qa-offline-fragen-editor · MIT-Lizenz -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -308,7 +308,11 @@ del{background:var(--bad-soft);color:var(--bad);border-radius:3px}
 .pans li{display:grid;grid-template-columns:18px auto minmax(0,1fr);gap:7px;align-items:start}
 .pans li.own{grid-template-columns:18px minmax(0,1fr)}
 .pans .box{width:13px;height:13px;border:1.5px solid var(--ink);border-radius:2px;margin-top:4px}
-.pkey{break-before:page;margin-top:32px;border-top:1px dashed var(--line);padding-top:24px}
+/* Musterlösung: auch ohne Hintergrundfarben und in Schwarzweiß erkennbar */
+.pans li.sol{font-weight:700;border:2px solid var(--ink);border-radius:4px;padding:1px 4px;margin-left:-6px}
+.pans li.sol .box{display:grid;place-items:center}
+.pans li.sol .box::after{content:"✕";font-size:13px;line-height:1;font-weight:700}
+.psol{display:inline-block;border:2px solid var(--ink);border-radius:4px;padding:1px 10px;margin:0 0 16px;font-weight:700;font-size:14px}
 .pkey table{border-collapse:collapse;width:100%;font-size:14px}
 .pkey th,.pkey td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
 .pkey tr{break-inside:avoid}
@@ -320,7 +324,6 @@ del{background:var(--bad-soft);color:var(--bad);border-radius:3px}
   .app,.layout{display:block}
   main{padding:0}
   .paper,.sheet{border:0;padding:0;max-width:none;border-radius:0}
-  .pkey{border-top:0;margin-top:0;padding-top:0}
 }
 
 @media (max-width:900px){.editgrid{grid-template-columns:minmax(0,1fr)}}
@@ -1209,10 +1212,13 @@ function bindCompare(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>select(+b.dataset.go));
 }
 
-/* ---------- Druckansicht ---------- */
-function prState(){ return S.pr||(S.pr={title:null,name:true,key:true,expl:false,mix:false,perm:new WeakMap()}); }
+/* ---------- Druckansicht ----------
+   Drei getrennte Ausdrucke: Fragebogen, Musterlösung (Fragebogen mit markierten Lösungen), Lösungstabelle.
+   p.perm hält gemischte Antworten fest, damit alle drei zusammenpassen. */
+const PR_OUT={quiz:"Fragebogen",master:"Musterlösung",table:"Lösungstabelle"};
+function prState(){ return S.pr||(S.pr={title:null,out:"quiz",name:true,expl:false,mix:false,perm:new WeakMap()}); }
 function printHTML(){
-  const p=prState(), quiz=S.kind==="quiz", list=bulkTargets(), n=list.length, title=p.title??(S.doc.name||"");
+  const p=prState(), quiz=S.kind==="quiz", list=bulkTargets(), n=list.length, title=p.title??(S.doc.name||""), out=quiz?p.out:"quiz";
   const box=(k,l)=>`<label class="check"><input type="checkbox" data-pr="${k}" ${p[k]?"checked":""}> ${l}</label>`, key=[];
   let body;
   if(quiz){
@@ -1220,23 +1226,25 @@ function printHTML(){
       const ans=answersOf(it), li=labelInfo(it); let perm=[...ans.keys()];
       if(p.mix&&mayShuffle(it)){ if((p.perm.get(it)||[]).length!==ans.length) p.perm.set(it,shuffled(perm)); perm=p.perm.get(it); }
       const abc=i=>String.fromCharCode(97+i), right=[];
-      const rows=perm.map((ai,vi)=>{ const a=ans[ai], own=li&&li.ls[ai]; if(a.is_right) right.push(it.type===1?a.text.toLowerCase():own?own.letter:abc(vi)); return `<li class="${it.type===1||own?"own":""}"><span class="box"></span>${it.type===1||own?"":`<span>${abc(vi)})</span>`}<div class="md">${md(a.text)}</div></li>`; }).join("");
+      const rows=perm.map((ai,vi)=>{ const a=ans[ai], own=li&&li.ls[ai]; if(a.is_right) right.push(it.type===1?a.text.toLowerCase():own?own.letter:abc(vi)); return `<li class="${it.type===1||own?"own":""} ${out==="master"&&a.is_right?"sol":""}"><span class="box"></span>${it.type===1||own?"":`<span>${abc(vi)})</span>`}<div class="md">${md(a.text)}</div></li>`; }).join("");
       key.push(`<tr><td>${qi+1}</td><td><strong>${esc(right.join(", ")||"–")}</strong></td>${p.expl?`<td class="md">${md(it.explanation)}${it.source?`<div class="hint">${esc(it.source)}</div>`:""}</td>`:""}</tr>`);
       return `<div class="pq"><span class="pn">${qi+1}.</span><div><div class="md">${md(it.text)}</div>${mediaHTML(it,true)}<ul class="pans">${rows}</ul></div></div>`;
     }).join("");
-  } else body=`<div class="pkey" style="break-before:auto;border:0;margin:0;padding:0"><table><thead><tr><th>Nr.</th><th>Vorderseite</th><th>Rückseite</th></tr></thead><tbody>${list.map((it,i)=>`<tr><td>${i+1}</td><td class="md">${md(it.text)}${mediaHTML(it,true)}</td><td class="md">${md(it.answer)}</td></tr>`).join("")}</tbody></table></div>`;
+  } else body=`<div class="pkey"><table><thead><tr><th>Nr.</th><th>Vorderseite</th><th>Rückseite</th></tr></thead><tbody>${list.map((it,i)=>`<tr><td>${i+1}</td><td class="md">${md(it.text)}${mediaHTML(it,true)}</td><td class="md">${md(it.answer)}</td></tr>`).join("")}</tbody></table></div>`;
   return `<section><div class="ovhead noprint"><div class="ovbar"><span class="toolbar" style="margin:0"><span class="pos">Drucken<small> · ${n} ${itemWord(n)}${n<S.items.length?" (Auswahl bzw. Filter)":""}</small></span></span>${modeSeg()}</div>
     <div class="saveas"><label class="label" style="margin:0" for="prTitle">Überschrift</label><input id="prTitle" type="text" value="${esc(title)}" style="max-width:420px"></div>
-    <div class="ovbar" style="gap:8px 18px">${box("name","Zeile für Name und Datum")}${quiz?box("key","Lösungsblatt auf eigener Seite")+(p.key?box("expl","mit Erläuterungen und Quellen"):"")+box("mix","Antworten mischen (nur Fragen ohne feste Reihenfolge)"):""}</div>
-    <div class="ovbar"><button class="btn primary" id="prGo" type="button">Drucken oder als PDF speichern</button><span class="hint">PDF: im Druckdialog als Ziel „Als PDF speichern“ wählen.</span></div></div>
-    <article class="paper"><h2 id="prHead">${esc(title)}</h2>${p.name?`<div class="pname"><span>Name:</span><span>Datum:</span></div>`:""}${body}
-    ${quiz&&p.key?`<div class="pkey"><h2>Lösungen</h2><table><thead><tr><th style="width:50px">Nr.</th><th ${p.expl?'style="width:90px"':""}>Lösung</th>${p.expl?"<th>Erläuterung</th>":""}</tr></thead><tbody>${key.join("")}</tbody></table></div>`:""}</article></section>`;
+    <div class="ovbar" style="gap:8px 18px">${quiz?`<span class="seg" role="group" aria-label="Ausdruck">${Object.entries(PR_OUT).map(([k,l])=>`<button type="button" data-out="${k}" aria-pressed="${out===k}">${l}</button>`).join("")}</span>`:""}${out==="quiz"?box("name","Zeile für Name und Datum"):""}${out==="table"?box("expl","mit Erläuterungen und Quellen"):""}${quiz?box("mix","Antworten mischen (nur Fragen ohne feste Reihenfolge)"):""}</div>
+    <div class="ovbar"><button class="btn primary" id="prGo" type="button">${quiz?PR_OUT[out]+" drucken":"Drucken"} oder als PDF speichern</button><span class="hint">${quiz?"Jeder Ausdruck ist ein eigener Druckauftrag. ":""}${p.mix?"Gemischte Antworten: alle Ausdrucke direkt nacheinander machen, nach dem Neuladen wird neu gemischt. ":""}PDF: im Druckdialog als Ziel „Als PDF speichern“ wählen.</span></div></div>
+    <article class="paper"><h2 id="prHead">${esc(title)}</h2>${out!=="quiz"?`<div class="psol">${PR_OUT[out]}</div>`:p.name?`<div class="pname"><span>Name:</span><span>Datum:</span></div>`:""}${out==="table"?"":body}
+    ${out==="table"?`<div class="pkey"><table><thead><tr><th style="width:50px">Nr.</th><th ${p.expl?'style="width:90px"':""}>Lösung</th>${p.expl?"<th>Erläuterung</th>":""}</tr></thead><tbody>${key.join("")}</tbody></table></div>`:""}</article></section>`;
 }
 function bindPrint(){
   const p=prState();
   $("prTitle").oninput=e=>{ p.title=e.target.value; $("prHead").textContent=p.title; };
   document.querySelectorAll("[data-pr]").forEach(c=>c.onchange=()=>{ p[c.dataset.pr]=c.checked; if(c.dataset.pr==="mix") p.perm=new WeakMap(); renderMain(); });
-  $("prGo").onclick=()=>window.print();
+  document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{ p.out=b.dataset.out; renderMain(); });
+  /* Der Seitentitel wird zum vorgeschlagenen PDF-Namen */
+  $("prGo").onclick=()=>{ const t=document.title; document.title=[p.title??S.doc.name,S.kind==="quiz"?PR_OUT[p.out]:""].filter(Boolean).join(" – "); try{ window.print(); }finally{ setTimeout(()=>{ document.title=t; },500); } };
 }
 
 /* ---------- Vorschau ---------- */

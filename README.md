@@ -14,7 +14,7 @@ Ein Editor für Quizacademy-Exporte im JSON-Format, der komplett im Browser läu
 - Import aus CSV und Excel (`.xlsx`) im Tabellenformat von Quizacademy, Export in beide Formate.
 - Eine zweite Datei anhängen oder mit der geöffneten vergleichen: neu, geändert, entfallen.
 - Antwort-Buchstaben „a) b) c) d)“ bei allen Fragen entfernen, damit Quizacademy die Antworten mischen kann. Bei Kombinationsantworten wie „a und b sind richtig“ warnt der Editor.
-- Druckansicht mit Fragebogen und getrenntem Lösungsblatt.
+- Druckansicht für Papierprüfungen: Fragebogen, Musterlösung mit markierten Antworten und Lösungstabelle als getrennte Ausdrucke.
 - Rückgängig und Wiederholen für alle Änderungen.
 - Fragetypen Single Choice, Multiple Choice und Wahr/Falsch.
 - Vorschau mit Markdown-Darstellung und Bildern aus Quizacademy, dazu ein Üben-Modus mit Mischen, Ergebnis und Wiederholung der falschen Fragen.
@@ -46,6 +46,7 @@ Die Datei hat absichtlich keine Versionsnummer im Namen. Ältere Fassungen finde
 
 | Version | Datum | Neu |
 |---|---|---|
+| 10 | 23.12.2026 | Druck: Musterlösung als eigener Ausdruck, Fragebogen immer ohne Lösungen |
 | 9 | 23.12.2026 | Buchstaben entfernen mit Warnung, Rückgängig für alles, Anhängen, Vergleichen, Druckansicht, Export als Excel/CSV, Üben mit Mischen und Ergebnis, Schriften eingebettet, Fehlerbehebungen (u. a. Sicherheitslücke bei Bildadressen) |
 | 8 | 20.12.2026 | Import aus CSV/Excel, Wahr/Falsch-Fragen anzeigen, üben und bearbeiten |
 | 7 | 20.12.2026 | Listenbreite ziehbar, Reihenfolge testen mit Rückgängig/Wiederholen, Speichern unter |
